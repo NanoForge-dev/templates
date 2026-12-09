@@ -1,0 +1,7 @@
+name: prepare
+description: Installs Node.js, pnpm and the dependencies
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js, pnpm and the dependencies
+      uses: nanoforge-dev/actions/setup@v3

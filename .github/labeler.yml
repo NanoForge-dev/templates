@@ -1,0 +1,10 @@
+template:default:
+  - changed-files:
+      - any-glob-to-any-file:
+          - templates/default/**
+
+tooling:
+  - changed-files:
+      - any-glob-to-any-file:
+          - scripts/**
+          - nanoforge.manifest.json
