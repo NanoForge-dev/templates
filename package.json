@@ -26,7 +26,7 @@
   "funding": "https://github.com/NanoForge-dev/templates?sponsor",
   "scripts": {
     "check": "node scripts/check.ts",
-    "lint": "prettier --check . && eslint --format=pretty scripts && tsc && node scripts/check.ts",
+    "lint": "prettier --check . && eslint --format=pretty scripts && tsc && pnpm run check",
     "format": "prettier --write . && eslint --fix --format=pretty scripts",
     "test:unit": "node --test scripts/check.test.ts",
     "test": "pnpm run test:unit",
@@ -51,7 +51,7 @@
   },
   "private": true,
   "lint-staged": {
-    "**": [
+    "!(templates)/**": [
       "prettier --ignore-unknown --write"
     ],
     "scripts/**/*.ts": [

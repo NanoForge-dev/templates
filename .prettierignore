@@ -8,3 +8,6 @@ pnpm-workspace.yaml
 
 node_modules/
 coverage/
+
+# Template files are data: rewriting them changes what users receive.
+templates/

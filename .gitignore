@@ -225,3 +225,6 @@ dist
 
 # Turbo
 .turbo/
+
+# Template files are data: never ignore them, GitHub's archive must hold every one.
+!templates/**
