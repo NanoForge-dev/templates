@@ -49,10 +49,16 @@ syntax only, checked by `tsc` (`tsconfig.json` includes `scripts/` only). CI
 - A `<% %>` block is JavaScript that runs on the machine of whoever creates a project: on the
   user's machine for `nf new -t`, and on the shared server for hosted editors, which render `HEAD`
   of `main` for every user. A block only prints the variables above: it may not read the
-  environment, files, the network or `process`. `scripts/check.ts` enforces it: a block may only
-  name the variables, `dot`, the `strings` helpers, `var let const if else true false Boolean` and
-  its own locals; properties after `.` are free except `constructor`, `prototype` and
-  `__proto__`, and `[` is refused (so no computed access). Review every block as code anyway.
+  environment, files, the network or `process`.
+- `pnpm check` is a lint that refuses the obvious cases. It is not a sandbox: a block can still run
+  any code, so review every block as code. `main` needs a code-owner review before merge. The lint
+  reads the blocks with Angular's own delimiters, strips the strings, then allows only the
+  variables, `dot`, the `strings` helpers, `var if else true false Boolean` and the block's own
+  `var` locals (a plain new name: letters and digits). It refuses `constructor`, `prototype`,
+  `__proto__`, `process`, `globalThis`, `this`, `require`, `import`, `eval` and `Function`
+  anywhere (bare, after `.`, as a local), `__` names (`__p`), `let` and `const`, and the
+  characters `[`, `` ` ``, `/` (comments, regex literals, division) and `=` after `)` or `}`
+  (destructuring, arrow functions). `<%# … %>` comments are allowed: Angular drops them unread.
 
 ## The default template
 

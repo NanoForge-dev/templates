@@ -66,7 +66,7 @@ without server): `package.json`, `tsconfig.json` or `jsconfig.json`, `nanoforge.
 ## Adding a template
 
 1. Make a folder under `templates/` and list it in `nanoforge.manifest.json`, with a `name`
-   (`[A-Za-z0-9_.-]`) and its `path`. The template named `default` is the one
+   (letters, digits, `_`, `.` and `-`, at most 100 characters, not `.` or `..`) and its `path`. The template named `default` is the one
    `nf new -t NanoForge-dev/templates` uses.
 2. Write its files. A file whose name ends in `.template` is rendered and loses the suffix; the
    others are copied as they are. In names, `__language__` becomes `ts` or `js` and `__dot__` a dot
@@ -81,9 +81,9 @@ without server): `package.json`, `tsconfig.json` or `jsconfig.json`, `nanoforge.
 > [!WARNING]
 > A `.template` file is rendered with Angular's template engine: a `<% ... %>` block is JavaScript
 > that runs on the machine of whoever runs `nf new`, and on the server of a hosted editor. A block
-> may only print the `nf new` variables: `pnpm check` refuses any other name (`process`,
-> `require`, `import`...). Review every `<% %>` block of a pull request as code anyway: it runs for
-> every user of the template.
+> should only print the `nf new` variables. `pnpm check` is a lint that refuses the obvious cases.
+> It is not a sandbox: a block can still run any code, so review every block as code. `main`
+> needs a code-owner review before merge.
 
 ## Contributing
 
