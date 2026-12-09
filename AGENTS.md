@@ -51,14 +51,22 @@ syntax only, checked by `tsc` (`tsconfig.json` includes `scripts/` only). CI
   of `main` for every user. A block only prints the variables above: it may not read the
   environment, files, the network or `process`.
 - `pnpm check` is a lint that refuses the obvious cases. It is not a sandbox: a block can still run
-  any code, so review every block as code. `main` needs a code-owner review before merge. The lint
-  reads the blocks with Angular's own delimiters, strips the strings, then allows only the
-  variables, `dot`, the `strings` helpers, `var if else true false Boolean` and the block's own
-  `var` locals (a plain new name: letters and digits). It refuses `constructor`, `prototype`,
-  `__proto__`, `process`, `globalThis`, `this`, `require`, `import`, `eval` and `Function`
-  anywhere (bare, after `.`, as a local), `__` names (`__p`), `let` and `const`, and the
-  characters `[`, `` ` ``, `/` (comments, regex literals, division) and `=` after `)` or `}`
-  (destructuring, arrow functions). `<%# … %>` comments are allowed: Angular drops them unread.
+  any code, so review every block as code. `main` needs a code-owner review before merge. What the
+  lint does, exactly:
+  - it reads the `<%-`, `<%=` and `<%` blocks with Angular's own delimiters and skips `<%# … %>`
+    comments, which Angular drops unread;
+  - it refuses a backslash before a line break (LF, CR, U+2028, U+2029) anywhere in a block;
+  - it replaces each one-line `"…"` and `'…'` string with an empty one, then checks the blocks
+    joined with line breaks, as Angular runs them;
+  - a bare name must be a variable, `dot`, a `strings` helper, `var`, `if`, `else`, `true`,
+    `false`, `Boolean`, or a `var` local whose name is letters and digits (starting with a
+    letter) and is none of these names; a name after `.` is free, with the exceptions below;
+  - it refuses `constructor`, `prototype`, `process`, `globalThis`, `this`, `require`, `import`,
+    `eval`, `Function` and every name starting with `__` (`__p`, `__proto__`), bare, after `.` or
+    as a local;
+  - outside strings, it refuses `[`, `` ` ``, `/`, `=` after `)` or `}`, `=>`, a leftover `"` or
+    `'`, and any non-ASCII or control character
+    (other than tab and line breaks).
 
 ## The default template
 
