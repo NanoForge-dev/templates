@@ -1,12 +1,12 @@
 // Tests of the repository check: `node --test scripts/check.test.ts`.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, test } from "node:test";
 
-import { MANIFEST, NAME, blockErrors, check, fileError, pathError } from "./check.ts";
+import { MANIFEST, NAME, blockErrors, check, fileError, gitEnv, pathError } from "./check.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const roots: string[] = [];
@@ -229,7 +229,7 @@ test("in a git checkout, only the files git would archive are checked", () => {
     `templates/other: not listed in ${MANIFEST}`,
   ]);
   const git = repo(files);
-  execFileSync("git", ["init", "-q"], { cwd: git });
+  execFileSync("git", ["init", "-q"], { cwd: git, env: gitEnv() });
   assert.deepEqual(check(git), []);
 });
 
@@ -241,6 +241,8 @@ test("blockErrors allows the CLI variables, helpers and the block's own locals",
     '<%= packageManager === "npm" ? "npm exec --no -- nf" : "pnpm exec nf" %>',
     "<% if (strict && !server && !docker && editor && agents) { %><%= dot %><% } %>",
     '<%= "process.env require(fs)" %>',
+    "<%# a comment: process, require, /* */ and ` are not code %>",
+    "<%- dasherize(name) %>",
   ])
     assert.deepEqual(blockErrors(text), [], text);
 });
@@ -256,6 +258,7 @@ test("blockErrors refuses code that reaches the environment, files or modules", 
   ]);
   assert.deepEqual(blockErrors('<%= name["constructor"] %>'), ['"[" is not allowed']);
   assert.deepEqual(blockErrors("<%= `${process}` %>"), [
+    '"`" is not allowed',
     '"$" is not allowed',
     '"process" is not allowed',
   ]);
@@ -264,4 +267,60 @@ test("blockErrors refuses code that reaches the environment, files or modules", 
 test("a template file with a refused block is reported with its path", () => {
   const root = repo({ ...valid, "templates/default/a.md.template": "<%= process.env.X %>\n" });
   assert.deepEqual(check(root), ['templates/default/a.md.template: "process" is not allowed']);
+});
+
+test("blockErrors refuses the known ways around its rules", () => {
+  for (const text of [
+    '<%= /"/.source + process.version + /"/.source %>',
+    '<%= `"${process.version}"` %>',
+    '<% /* " */ __p += process.version; /* " */ %>',
+    '<% var F; ({ "constructor": F } = dasherize); %><%= F("return process.version")() %>',
+    '<% var constructor; var x; ({constructor} = name.at); ({constructor: x} = constructor); %><%= x("return process")().version %>',
+    "<% if (false) { let process = 1 } %><%= process.version %>",
+    "<% if (false) { let globalThis = 1 } %><%= globalThis.process.version %>",
+    "<% /* %><%%>*/ __p += process.version; %>",
+    "<% var s = ` %>${process.version}<% `; %><%= s %>",
+    "<% var name = 1; %>",
+    "<% var { a } = obj; %>",
+    "<% var $x = 1; %><%= $x %>",
+    "<%= name.split.call %><% __t = 1 %>",
+    "<%= (() => process)() %>",
+  ])
+    assert.notDeepEqual(blockErrors(text), [], text);
+});
+
+test("forbidden words are refused bare, after a dot and as a local", () => {
+  for (const word of ["constructor", "prototype", "process", "globalThis", "require", "eval"])
+    for (const text of [`<%= ${word} %>`, `<%= name.${word} %>`, `<% var ${word} = 1; %>`])
+      assert.notDeepEqual(blockErrors(text), [], text);
+  assert.notDeepEqual(blockErrors("<% let a = 1; %><%= a %>"), []);
+  assert.notDeepEqual(blockErrors("<% const a = 1; %><%= a %>"), []);
+});
+
+test("git calls ignore the GIT_* variables of a hook", () => {
+  // A hook in a linked worktree exports GIT_DIR: here it points at a decoy repository.
+  const decoy = repo({});
+  execFileSync("git", ["init", "-q"], { cwd: decoy, env: gitEnv() });
+  const root = repo({ ...valid, "templates/default/main.ts": "" });
+  const saved = process.env.GIT_DIR;
+  process.env.GIT_DIR = join(decoy, ".git");
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: root, env: gitEnv() });
+    assert.ok(existsSync(join(root, ".git")), "git init made the temporary repository");
+    writeFileSync(join(root, ".git/info/exclude"), "main.ts\n");
+    assert.deepEqual(check(root), [], "listFiles read the temporary repository's excludes");
+  } finally {
+    if (saved === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = saved;
+  }
+});
+
+test("the repository's .gitignore never ignores a template file", () => {
+  for (const path of ["templates/x/out/a", "templates/x/src/logs/a", "templates/x/dist/a.log"]) {
+    const { status } = spawnSync("git", ["check-ignore", "-q", "--no-index", path], {
+      cwd: ROOT,
+      env: gitEnv(),
+    });
+    assert.equal(status, 1, path);
+  }
 });

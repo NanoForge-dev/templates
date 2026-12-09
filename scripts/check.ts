@@ -30,16 +30,26 @@ export const walk = (dir: string, prefix = ""): string[] =>
     return entry.isDirectory() ? walk(join(dir, entry.name), `${path}/`) : [path];
   });
 
+/** `process.env` without `GIT_*`: a hook in a linked worktree exports `GIT_DIR`, which would point git elsewhere. */
+export const gitEnv = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+
 /**
  * The files of the repository at `root`, relative with `/` separators: in a git checkout the
- * tracked and the new files that `.gitignore` keeps (what GitHub's archive holds), else every file.
+ * tracked plus the new files that `.gitignore` keeps (at least what the archive holds), else
+ * every file.
  */
 export const listFiles = (root: string): string[] => {
   if (!existsSync(join(root, ".git"))) return walk(root);
   const args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"];
   let listed: string;
   try {
-    listed = execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" });
+    listed = execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+      env: gitEnv(),
+    });
   } catch {
     return walk(root); // not a working git checkout: every file on disk, a stricter check
   }
@@ -49,36 +59,55 @@ export const listFiles = (root: string): string[] => {
     .filter((file) => file && lstatSync(join(root, file), { throwIfNoEntry: false }));
 };
 
-// Names a `<% %>` block may use: the options of the CLI's template schematic, `dot`, Angular's
-// `strings` helpers, and the syntax the templates need. Anything else (`process`, `require`,
-// `import`, `this`, `globalThis`, `eval`...) could reach the machine of whoever runs `nf new`.
+// A lint, not a sandbox: it refuses the obvious ways for a `<% %>` block to reach the machine of
+// whoever runs `nf new`, but a block can still run any code. Review every block as code.
+// Names a block may use: the options of the CLI's template schematic, `dot`, Angular's `strings`
+// helpers, the syntax the templates need, and the block's own `var` locals.
 const ALLOWED = new Set([
   ...["name", "language", "strict", "packageManager", "server", "docker", "editor", "agents"],
   ...["dot", "decamelize", "dasherize", "camelize", "classify", "underscore", "capitalize"],
-  ...["levenshtein", "var", "let", "const", "if", "else", "true", "false", "Boolean"],
+  ...["levenshtein", "var", "if", "else", "true", "false", "Boolean"],
 ]);
-// Properties that lead to `Function` and so to any code.
-const FORBIDDEN_PROPERTIES = new Set(["constructor", "prototype", "__proto__"]);
+// Refused anywhere: bare, after a `.` and as a local.
+const FORBIDDEN = new Set([
+  ...["constructor", "prototype", "__proto__", "process", "globalThis", "this", "require"],
+  ...["import", "eval", "Function"],
+]);
+// Angular devkit's own delimiters (`template.js`), in its order: `<%-`, `<%#` (a comment, never
+// run), `<%=`, `<%`. Matching them exactly keeps the check and the renderer on the same blocks.
+const DELIMITERS = /<%-([\s\S]+?)%>|<%#([\s\S]+?)%>|<%=([\s\S]+?)%>|<%([\s\S]+?)%>|$/g;
 const STRING = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g;
 const IDENTIFIER = /(\.\s*)?(?<![\w$])([A-Za-z_$][\w$]*)/g;
+/** A local of the block's own: letters and digits, not starting with `_`, so never `__p` or `$`. */
+const LOCAL = /^[A-Za-z][A-Za-z0-9]*$/;
+// Characters refused outside strings: computed access, template literals (they span blocks),
+// comments and regex literals (they hide quotes), and destructuring assignments.
+const SYNTAX: [RegExp, string][] = [
+  [/\[/, '"[" is not allowed'],
+  [/`/, '"`" is not allowed'],
+  [/\//, '"/" is not allowed (no comment, regex or division)'],
+  [/[)}]\s*=(?!=)/, "destructuring and arrow functions are not allowed"],
+];
 
-/** Why the `<% %>` blocks of a `.template` file's text are refused; empty when they are safe. */
+/** Why the `<% %>` blocks of a `.template` file's text are refused; empty when none is. */
 export const blockErrors = (text: string): string[] => {
-  const blocks = [...text.matchAll(/<%([\s\S]*?)%>/g)].map(([, code = ""]) =>
-    code.replace(STRING, '""'),
-  );
-  const locals = new Set(
-    blocks.flatMap((code) =>
-      [...code.matchAll(/\b(?:var|let|const)\s+([A-Za-z_$][\w$]*)/g)].map(([, local]) => local),
-    ),
-  );
+  const blocks = [...text.matchAll(DELIMITERS)]
+    .flatMap(([, escape, , interpolate, evaluate]) => [escape, interpolate, evaluate])
+    .filter((code): code is string => code !== undefined)
+    .map((code) => code.replace(STRING, '""'));
   const errors = new Set<string>();
-  for (const code of blocks) {
-    if (code.includes("[")) errors.add('"[" is not allowed');
-    for (const [, property, word = ""] of code.matchAll(IDENTIFIER)) {
-      if (property ? FORBIDDEN_PROPERTIES.has(word) : !ALLOWED.has(word) && !locals.has(word))
-        errors.add(`"${property ? "." : ""}${word}" is not allowed`);
+  const locals = new Set<string>();
+  for (const code of blocks)
+    for (const [, local = ""] of code.matchAll(/\bvar\b\s*([^\s=;,]*)/g)) {
+      if (!LOCAL.test(local) || ALLOWED.has(local) || FORBIDDEN.has(local))
+        errors.add(`"var ${local}" is not allowed: declare a plain new name`);
+      else locals.add(local);
     }
+  for (const code of blocks) {
+    for (const [pattern, message] of SYNTAX) if (pattern.test(code)) errors.add(message);
+    for (const [, property, word = ""] of code.matchAll(IDENTIFIER))
+      if (FORBIDDEN.has(word) || (!property && !ALLOWED.has(word) && !locals.has(word)))
+        errors.add(`"${property ? "." : ""}${word}" is not allowed`);
   }
   return [...errors];
 };
