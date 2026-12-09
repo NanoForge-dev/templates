@@ -324,3 +324,26 @@ test("the repository's .gitignore never ignores a template file", () => {
     assert.equal(status, 1, path);
   }
 });
+
+test("blockErrors refuses line continuations, stray quotes and blocks joined by Angular", () => {
+  for (const text of [
+    '<%= "\\\n" + process.version + "" %>',
+    '<%= "\\\r\n" + process.version + "" %>',
+    '<%= "\\ " + process.version + "" %>',
+    '<%= "\\ " + process.version + "" %>',
+    "<%= 'it\\'s' + \" %>",
+    '<% var F; ({ "constructor": F } %><% = dasherize); %><%= F("return process.version")() %>',
+  ])
+    assert.notDeepEqual(blockErrors(text), [], JSON.stringify(text));
+});
+
+test("blockErrors refuses arrows, __ properties and non-ASCII names", () => {
+  for (const text of [
+    '<%= name.split("-").filter(name => name) %>',
+    '<%= name.__lookupGetter__("__proto__") %>',
+    "<% ñ = name; %>",
+    "<%= name.ñ %>",
+  ])
+    assert.notDeepEqual(blockErrors(text), [], text);
+  assert.deepEqual(blockErrors('<%= "ñ" + name %>'), []);
+});

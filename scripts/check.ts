@@ -80,35 +80,45 @@ const STRING = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g;
 const IDENTIFIER = /(\.\s*)?(?<![\w$])([A-Za-z_$][\w$]*)/g;
 /** A local of the block's own: letters and digits, not starting with `_`, so never `__p` or `$`. */
 const LOCAL = /^[A-Za-z][A-Za-z0-9]*$/;
-// Characters refused outside strings: computed access, template literals (they span blocks),
-// comments and regex literals (they hide quotes), and destructuring assignments.
+// Refused outside strings: computed access, template literals (they span blocks), comments and
+// regex literals (they hide quotes), destructuring and arrow functions, quotes the stripping left
+// (a string it misread), and non-ASCII or control characters (names the lint can't see).
 const SYNTAX: [RegExp, string][] = [
   [/\[/, '"[" is not allowed'],
   [/`/, '"`" is not allowed'],
   [/\//, '"/" is not allowed (no comment, regex or division)'],
-  [/[)}]\s*=(?!=)/, "destructuring and arrow functions are not allowed"],
+  [/[)}]\s*=(?!=)|=>/, "destructuring and arrow functions are not allowed"],
+  [/["']/, "a quote outside a string is not allowed"],
+  [/[^\t\n\r -~]/, "a non-ASCII or control character outside a string is not allowed"],
 ];
+// A backslash before a line break continues a string: the stripping would pair the wrong quotes.
+const CONTINUATION = /\\(?:\r?\n|\r|\u2028|\u2029)/;
 
 /** Why the `<% %>` blocks of a `.template` file's text are refused; empty when none is. */
 export const blockErrors = (text: string): string[] => {
-  const blocks = [...text.matchAll(DELIMITERS)]
+  const raw = [...text.matchAll(DELIMITERS)]
     .flatMap(([, escape, , interpolate, evaluate]) => [escape, interpolate, evaluate])
-    .filter((code): code is string => code !== undefined)
-    .map((code) => code.replace(STRING, '""'));
+    .filter((code): code is string => code !== undefined);
   const errors = new Set<string>();
+  if (raw.some((code) => CONTINUATION.test(code)))
+    errors.add("a backslash before a line break is not allowed");
+  // Angular joins adjacent blocks into one function body: check them joined, as it runs them.
+  const code = raw.map((block) => block.replace(STRING, '""')).join("\n");
   const locals = new Set<string>();
-  for (const code of blocks)
-    for (const [, local = ""] of code.matchAll(/\bvar\b\s*([^\s=;,]*)/g)) {
-      if (!LOCAL.test(local) || ALLOWED.has(local) || FORBIDDEN.has(local))
-        errors.add(`"var ${local}" is not allowed: declare a plain new name`);
-      else locals.add(local);
-    }
-  for (const code of blocks) {
-    for (const [pattern, message] of SYNTAX) if (pattern.test(code)) errors.add(message);
-    for (const [, property, word = ""] of code.matchAll(IDENTIFIER))
-      if (FORBIDDEN.has(word) || (!property && !ALLOWED.has(word) && !locals.has(word)))
-        errors.add(`"${property ? "." : ""}${word}" is not allowed`);
+  for (const [, local = ""] of code.matchAll(/\bvar\b\s*([^\s=;,]*)/g)) {
+    if (!LOCAL.test(local) || ALLOWED.has(local) || FORBIDDEN.has(local))
+      errors.add(`"var ${local}" is not allowed: declare a plain new name`);
+    else locals.add(local);
   }
+  for (const [pattern, message] of SYNTAX)
+    if (pattern.test(code.replaceAll('""', ""))) errors.add(message);
+  for (const [, property, word = ""] of code.matchAll(IDENTIFIER))
+    if (
+      FORBIDDEN.has(word) ||
+      word.startsWith("__") ||
+      (!property && !ALLOWED.has(word) && !locals.has(word))
+    )
+      errors.add(`"${property ? "." : ""}${word}" is not allowed`);
   return [...errors];
 };
 
