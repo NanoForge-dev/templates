@@ -1,0 +1,10 @@
+import { defineConfig } from "@nanoforge-dev/config";
+
+export default defineConfig({
+  type: "client",<% if (language === "js") { %>
+  entryFile: "src/main.js",
+  editor: {
+    entryFile: "src/main.js",
+  },
+  language: "js",<% } %>
+});

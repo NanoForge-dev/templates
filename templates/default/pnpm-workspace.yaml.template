@@ -1,0 +1,3 @@
+<% if (packageManager === "pnpm") { %>allowBuilds:
+  bun: true
+<% } %>
