@@ -80,8 +80,10 @@ without server): `package.json`, `tsconfig.json` or `jsconfig.json`, `nanoforge.
 
 > [!WARNING]
 > A `.template` file is rendered with Angular's template engine: a `<% ... %>` block is JavaScript
-> that runs on the machine of whoever runs `nf new`. Review every `<% %>` block of a pull request
-> as code: it runs for every user of the template.
+> that runs on the machine of whoever runs `nf new`, and on the server of a hosted editor. A block
+> may only print the `nf new` variables: `pnpm check` refuses any other name (`process`,
+> `require`, `import`...). Review every `<% %>` block of a pull request as code anyway: it runs for
+> every user of the template.
 
 ## Contributing
 

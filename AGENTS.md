@@ -19,10 +19,10 @@ scripts/check.test.ts     # its tests (node --test)
 ## Commands
 
 ```sh
-pnpm run lint     # prettier --check . && eslint scripts && tsc && node scripts/check.ts
-pnpm run format   # prettier --write . && eslint --fix scripts
+pnpm run lint     # prettier --check . && eslint --format=pretty scripts && tsc && pnpm run check
+pnpm run format   # prettier --write . && eslint --fix --format=pretty scripts
 pnpm run check    # node scripts/check.ts
-pnpm run test     # = test:unit: node --test scripts/check.test.ts
+pnpm run test     # pnpm run test:unit = node --test scripts/check.test.ts
 ```
 
 Node 26 runs the `.ts` scripts as they are (type stripping): `.ts` import extensions and erasable
@@ -35,16 +35,24 @@ syntax only, checked by `tsc` (`tsconfig.json` includes `scripts/` only). CI
   files are copied as they are. `__language__` and the other option names in a path become the
   option's value, `__dot__` a dot.
 - Every code or config file ends in `.template`, and every dot file is `__dot__<name>`, so that
-  TypeScript, ESLint, Prettier and pnpm never read a template as part of this repository.
+  TypeScript, ESLint and pnpm never read a template as part of this repository. Prettier,
+  lint-staged and `.gitignore` leave `templates/` alone, so the files reach users as written.
   `scripts/check.ts` refuses a plain `.ts`, `.js`, `.json`, `.yaml`, `.toml` or dot file under a
-  template folder, and any symlink.
+  template folder, a folder of `templates/` that the manifest doesn't list, and any symlink. In a
+  git checkout it reads what `git ls-files` lists: what GitHub's archive holds.
 - The variables are the `nf new` answers: `name` (already kebab-cased by the CLI, but not cleanly:
   `My Game` arrives as `-my--game`, so the default template prints
   `dasherize(name).split("-").filter(Boolean).join("-")`), `language`, `strict`, `packageManager`,
   `server`, `docker`, `editor`, `agents`, plus `dot` and Angular's string helpers.
 - A template can't skip a file or declare its own options. Leave a file empty with a `<% %>` block
   (the default's `pnpm-workspace.yaml` for other package managers), or make another template.
-- Review every `<% %>` block as code: it runs on the machine of whoever creates a project.
+- A `<% %>` block is JavaScript that runs on the machine of whoever creates a project: on the
+  user's machine for `nf new -t`, and on the shared server for hosted editors, which render `HEAD`
+  of `main` for every user. A block only prints the variables above: it may not read the
+  environment, files, the network or `process`. `scripts/check.ts` enforces it: a block may only
+  name the variables, `dot`, the `strings` helpers, `var let const if else true false Boolean` and
+  its own locals; properties after `.` are free except `constructor`, `prototype` and
+  `__proto__`, and `[` is refused (so no computed access). Review every block as code anyway.
 
 ## The default template
 
@@ -52,8 +60,15 @@ It must stay what the CLI's `project` schematic writes for `nf new` without `--s
 (`libs/schematics/src/libs/project/files/{ts,js}`, `part: "client"`, `workspace: false`), except
 for the files it can't skip: an empty `pnpm-workspace.yaml` for npm, yarn and bun, and `AGENTS.md`
 and `CLAUDE.md` even with `--no-agents`. `--server` and `--docker` change nothing. Its
-`@nanoforge-dev/*` ranges are fixed (`^3.0.0`, cli `^3.0.4`): bump them by hand after an engine
-major.
+`@nanoforge-dev/*` ranges are fixed (`^3.0.0`, cli `^3.0.4`).
+
+### Bumping dependency versions
+
+`package.json.template` holds fixed ranges, while a plain `nf new` resolves them at render time
+(the newest release older than 48 hours). After each engine or CLI release, set the ranges to
+what `npm view @nanoforge-dev/<package> version` gives, then re-run the parity diff: `nf new`
+against `nf new -t` with the same options and `diff -r` (see below). Only the empty
+`pnpm-workspace.yaml` and `--no-agents` may differ.
 
 ## Rendering a template locally
 
@@ -70,7 +85,10 @@ NODE_OPTIONS="--import file://<cli>/e2e/helpers/fetch-mock.mjs" MOCK_TEMPLATE_ZI
 cd /tmp/render/demo && npm install && npx nf build
 ```
 
-Render outside this repository, then install and build for each language you touched.
+Render outside this repository, then install and build for each language you touched. The `-d`
+folder must exist. For the parity diff, run the same `nf new` without `-t` and `NODE_OPTIONS`
+(the real schematic, which looks up versions on npm) into another folder, then
+`diff -r /tmp/schematic/demo /tmp/render/demo`.
 
 ## Conventions
 
