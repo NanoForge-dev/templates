@@ -1,11 +1,12 @@
 // Tests of the repository check: `node --test scripts/check.test.ts`.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, test } from "node:test";
 
-import { MANIFEST, check, fileError, pathError } from "./check.ts";
+import { MANIFEST, NAME, blockErrors, check, fileError, pathError } from "./check.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const roots: string[] = [];
@@ -49,6 +50,7 @@ test("the manifest must exist and be valid JSON", () => {
 test("the manifest must be a template manifest with a list", () => {
   assert.deepEqual(check(repo({ ...valid, [MANIFEST]: manifest([], "package") })), [
     `${MANIFEST}: "type" must be "template"`,
+    `templates/default: not listed in ${MANIFEST}`,
     `${MANIFEST}: no template named "default" (the one nf new -t org/repo uses)`,
   ]);
   assert.deepEqual(check(repo({ [MANIFEST]: manifest("templates/default") })), [
@@ -80,9 +82,9 @@ test("names are unique and plain", () => {
   };
   assert.deepEqual(check(repo(files)), [
     `${MANIFEST}: templates[1]: "default" is listed twice`,
-    `${MANIFEST}: templates[2]: "name" must match /^[\\w.-]+$/`,
-    `${MANIFEST}: templates[3]: "name" must match /^[\\w.-]+$/`,
-    `${MANIFEST}: templates[4]: "name" must match /^[\\w.-]+$/`,
+    `${MANIFEST}: templates[2]: "name" must match ${NAME}`,
+    `${MANIFEST}: templates[3]: "name" must match ${NAME}`,
+    `${MANIFEST}: templates[4]: "name" must match ${NAME}`,
   ]);
 });
 
@@ -180,4 +182,86 @@ test("the repository stays under the file and size limits", () => {
 test("node_modules and .git are not counted", () => {
   const root = repo({ ...valid, "node_modules/a/index.js": "", ".git/HEAD": "" });
   assert.deepEqual(check(root, { files: 2, bytes: 1_000 }), []);
+});
+
+test("names the editor refuses are refused: . and .. and over 100 characters", () => {
+  const files = {
+    ...valid,
+    [MANIFEST]: manifest([
+      { name: "default", path: "templates/default" },
+      { name: ".", path: "templates/default" },
+      { name: "..", path: "templates/default" },
+      { name: "a".repeat(101), path: "templates/default" },
+      { name: "b".repeat(100), path: "templates/default" },
+      { name: "...", path: "templates/default" },
+    ]),
+  };
+  assert.deepEqual(check(repo(files)), [
+    `${MANIFEST}: templates[1]: "name" must match ${NAME}`,
+    `${MANIFEST}: templates[2]: "name" must match ${NAME}`,
+    `${MANIFEST}: templates[3]: "name" must match ${NAME}`,
+  ]);
+});
+
+test("a folder under templates/ that the manifest doesn't list is refused", () => {
+  const root = repo({
+    ...valid,
+    "templates/extra/README.md": "",
+    "templates/extra/sub/a.md": "",
+    "templates/loose.md": "",
+  });
+  assert.deepEqual(check(root), [
+    `templates/extra: not listed in ${MANIFEST}`,
+    `templates/loose.md: not listed in ${MANIFEST}`,
+  ]);
+});
+
+test("in a git checkout, only the files git would archive are checked", () => {
+  const files = {
+    ...valid,
+    ".gitignore": "out\n",
+    "templates/default/out/main.ts": "",
+    "templates/other/out/x.md": "",
+  };
+  const plain = repo(files);
+  assert.deepEqual(check(plain), [
+    "templates/default/out/main.ts: a tool reads it as code or config: add .template",
+    `templates/other: not listed in ${MANIFEST}`,
+  ]);
+  const git = repo(files);
+  execFileSync("git", ["init", "-q"], { cwd: git });
+  assert.deepEqual(check(git), []);
+});
+
+test("blockErrors allows the CLI variables, helpers and the block's own locals", () => {
+  for (const text of [
+    "<%= dasherize(name) %>",
+    '<% if (language === "ts") { %>a<% } else { %>b<% } %>',
+    '<% var id = dasherize(name).split("-").filter(Boolean).join("-"); %><%= id %>',
+    '<%= packageManager === "npm" ? "npm exec --no -- nf" : "pnpm exec nf" %>',
+    "<% if (strict && !server && !docker && editor && agents) { %><%= dot %><% } %>",
+    '<%= "process.env require(fs)" %>',
+  ])
+    assert.deepEqual(blockErrors(text), [], text);
+});
+
+test("blockErrors refuses code that reaches the environment, files or modules", () => {
+  assert.deepEqual(blockErrors("<%= process.env.HOME %>"), ['"process" is not allowed']);
+  assert.deepEqual(blockErrors('<% require("fs") %>'), ['"require" is not allowed']);
+  assert.deepEqual(blockErrors('<% import("node:fs") %>'), ['"import" is not allowed']);
+  assert.deepEqual(blockErrors("<%= globalThis.fetch %>"), ['"globalThis" is not allowed']);
+  assert.deepEqual(blockErrors("<%= this %>"), ['"this" is not allowed']);
+  assert.deepEqual(blockErrors('<%= name.constructor.constructor("x")() %>'), [
+    '".constructor" is not allowed',
+  ]);
+  assert.deepEqual(blockErrors('<%= name["constructor"] %>'), ['"[" is not allowed']);
+  assert.deepEqual(blockErrors("<%= `${process}` %>"), [
+    '"$" is not allowed',
+    '"process" is not allowed',
+  ]);
+});
+
+test("a template file with a refused block is reported with its path", () => {
+  const root = repo({ ...valid, "templates/default/a.md.template": "<%= process.env.X %>\n" });
+  assert.deepEqual(check(root), ['templates/default/a.md.template: "process" is not allowed']);
 });
