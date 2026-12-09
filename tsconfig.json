@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig.json",
+  // Type-checks the repository scripts only: templates/ is data (`.template` files), not code.
+  "compilerOptions": {
+    // Type Checking
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "strict": true,
+
+    // Modules: run by Node as they are (type stripping), so `.ts` imports and erasable syntax only
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "verbatimModuleSyntax": true,
+
+    // Emit
+    "noEmit": true,
+
+    // Language and Environment
+    "lib": ["ESNext"],
+    "target": "ESNext",
+    "types": ["node"]
+  },
+  "include": ["scripts/**/*.ts"]
+}
