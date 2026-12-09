@@ -1,4 +1,4 @@
-<% var packageName = dasherize(name).split("-").filter(Boolean).join("-"); var ts = language === "ts"; var ext = ts ? "ts" : "js"; var nf = { npm: "npm exec --no -- nf", pnpm: "pnpm exec nf", yarn: "yarn nf", bun: "bun run nf" }[packageManager]; var add = { npm: "npm install", pnpm: "pnpm add", yarn: "yarn add", bun: "bun add" }[packageManager]; %># <%= packageName %>
+<% var packageName = dasherize(name).split("-").filter(Boolean).join("-"); var ts = language === "ts"; var ext = ts ? "ts" : "js"; var nf = packageManager === "npm" ? "npm exec --no -- nf" : packageManager === "pnpm" ? "pnpm exec nf" : packageManager === "yarn" ? "yarn nf" : "bun run nf"; var add = packageManager === "npm" ? "npm install" : packageManager === "pnpm" ? "pnpm add" : packageManager === "yarn" ? "yarn add" : "bun add"; %># <%= packageName %>
 
 <% if (ts) { %>Notes for AI coding agents. This is a NanoForge client app, written in TypeScript.
 NanoForge is a game engine built on an entity component system (ECS).<% } else { %>Notes for AI coding agents. This is a NanoForge client app, written in JavaScript: ES
