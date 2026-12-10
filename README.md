@@ -83,9 +83,11 @@ nf new -t NanoForge-dev/templates/2d-basic
   component, as the editor writes them, and adds the systems in the order of the packages:
   `readKeyboard2D`, `walkAndJump2D`, `move2D`, `keepInBounds2D`, `detectCollisions2D`,
   `blockOnStaticBodies2D`, `draw2D`.
-- `--language ts|js` works as in `default`: the packages are TypeScript sources, which `nf build`
-  (Bun) bundles in both. In a JavaScript project, `nf install` writes a `tsconfig.json` holding
-  only the paths, next to `jsconfig.json`: Bun reads the paths from it.
+- `--language ts|js` picks the file extensions as in `default`. The packages are TypeScript
+  sources, which `nf build` (Bun) bundles in both languages. In a JavaScript project,
+  `nf install` writes a `tsconfig.json` holding only the paths, next to `jsconfig.json`: Bun reads
+  the paths from it, but `jsconfig.json` has none, so an editor or `tsc --checkJs` doesn't resolve
+  the `@nanoforge/*` imports of `src/main.js`.
 - Its other files, the `@nanoforge-dev/*` ranges, and the variables it ignores are those of
   `default`. `KeyboardControls2D` holds one key per direction, so the player walks with the arrows
   only; its README shows the WASD line.
