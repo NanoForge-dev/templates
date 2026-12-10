@@ -1,0 +1,8 @@
+{
+  "packages": {
+    "@nanoforge/basics-2d": "^2.1.0",
+    "@nanoforge/controls-2d": "^2.1.0",
+    "@nanoforge/graphics-2d": "^2.1.0",
+    "@nanoforge/physics-2d": "^2.1.0"
+  }
+}

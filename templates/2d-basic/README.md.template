@@ -1,0 +1,79 @@
+<% var packageName = dasherize(name).split("-").filter(Boolean).join("-"); %># <%= packageName %>
+
+A [NanoForge](https://nanoforge.eu) client app: a top-down 2D game. A blue square walks among
+grey walls, without gravity, and stays on the screen.
+
+## Controls
+
+| Key        | Action     |
+| ---------- | ---------- |
+| Arrow keys | Walk       |
+
+The keys are the defaults of the player's `KeyboardControls2D`. It holds one key per direction,
+and an entity has one component of each kind: for WASD instead of the arrows, write
+`new KeyboardControls2D(InputEnum.KeyA, InputEnum.KeyD, InputEnum.KeyW, InputEnum.KeyS)` in
+`src/main`, with `InputEnum` from `@nanoforge-dev/input`.
+
+## Prerequisites
+
+- Node.js and <%= packageManager %>
+- The [NanoForge CLI](https://www.npmjs.com/package/@nanoforge-dev/cli): `npm install -g @nanoforge-dev/cli`
+
+## Install
+
+```bash
+<%= packageManager %> install
+nf install
+```
+
+The game is built from NanoForge registry packages, which `nf install` (no names) downloads into
+`nf_modules/` from `nanoforge.packages.lock.json`. Run it once after creating or cloning the
+project. In the editor, File > Packages > Restore does the same.
+
+| Package                  | What the game uses                                                              |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `@nanoforge/basics-2d`   | `Position2D`, `Velocity2D`, `move2D`                                            |
+| `@nanoforge/graphics-2d` | `DrawableRect2D`, `DrawableText2D`, `draw2D`                                    |
+| `@nanoforge/physics-2d`  | `HitboxRect2D`, `StaticBody2D`, `WalkAndJump2D`, `Bounds2D` and their systems   |
+| `@nanoforge/controls-2d` | `KeyboardControls2D`, `readKeyboard2D`                                          |
+
+`@nanoforge/controls-2d` also installs `@nanoforge/combat-2d`, which it needs. `nf install` adds
+the import paths of the packages (`@nanoforge/<package>/components/<file>`) to `tsconfig.json`.
+
+## Development
+
+```bash
+nf dev
+```
+
+`nf dev` serves the game and watches your files, so changes are picked up as you work.
+
+## Build & start
+
+```bash
+nf build
+nf start
+```
+
+`nf build` compiles this client for production, and `nf start` serves the build.
+<% if (editor) { %>
+This app was generated with editor support. Launch it with:
+
+```bash
+nf editor .
+```
+<% } %>
+## CLI reference
+
+| Command       | Description                       |
+| ------------- | ---------------------------------- |
+| `nf install`  | Restore the registry packages      |
+| `nf dev`      | Develop with hot reload            |
+| `nf build`    | Build for production               |
+| `nf start`    | Run a built app                     |<% if (editor) { %>
+| `nf editor`   | Launch the visual editor            |<% } %>
+
+## More info
+
+- [Documentation](https://docs.nanoforge.eu) - CLI commands, configuration, and guides
+- [nanoforge.eu](https://nanoforge.eu) - learn more about NanoForge

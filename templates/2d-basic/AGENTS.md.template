@@ -1,0 +1,155 @@
+<% var packageName = dasherize(name).split("-").filter(Boolean).join("-"); var ts = language === "ts"; var ext = ts ? "ts" : "js"; var nf = packageManager === "npm" ? "npm exec --no -- nf" : packageManager === "pnpm" ? "pnpm exec nf" : packageManager === "yarn" ? "yarn nf" : "bun run nf"; var add = packageManager === "npm" ? "npm install" : packageManager === "pnpm" ? "pnpm add" : packageManager === "yarn" ? "yarn add" : "bun add"; %># <%= packageName %>
+
+<% if (ts) { %>Notes for AI coding agents. This is a NanoForge client app, written in TypeScript.
+NanoForge is a game engine built on an entity component system (ECS).<% } else { %>Notes for AI coding agents. This is a NanoForge client app, written in JavaScript: ES
+modules, with types in JSDoc comments. NanoForge is a game engine built on an entity component
+system (ECS).<% } %>
+The game runs in the browser.
+
+## Files
+
+<% if (ts) { %>- `nanoforge.config.ts`: the app config that `nf` reads (`type: "client"`). Fields and defaults:
+  https://docs.nanoforge.eu/docs/cli/configuration/configuration-file<% } else { %>- `nanoforge.config.js`: the app config that `nf` reads (`type: "client"`). Keep its
+  `entryFile`, `editor.entryFile` and `language: "js"`: the defaults are for TypeScript. Fields
+  and defaults: https://docs.nanoforge.eu/docs/cli/configuration/configuration-file<% } %>
+- `src/main.<%= ext %>`: the entry file. The loader calls its exported `main(options)` from the bundled
+  `main.js`, so keep the file name and the export.
+  It spawns the entities (a title, a player, four walls) and adds the systems, in the order of
+  "Systems" below.
+- `nanoforge.packages.json`, `nanoforge.packages.lock.json`: the NanoForge registry packages the
+  game uses (`@nanoforge/basics-2d`, `graphics-2d`, `physics-2d`, `controls-2d`, and
+  `combat-2d`, which `controls-2d` needs), with their exact versions and sha256. Commit both.
+- `nf_modules/`: the files of those packages, written by `nf install`. Read their `README.md` and
+  sources to learn a component, but don't edit them, and don't commit the folder. Import them as
+  `@nanoforge/<package>/components/<file>` and `@nanoforge/<package>/systems/<file>`: `nf install`
+  writes those paths in `tsconfig.json`.
+- Your own components and systems go in `src/components/` and `src/systems/`, one per file,
+  `<kebab-name>.component.<%= ext %>` and `<kebab-name>.system.<%= ext %>`.
+- `assets/`: copied to the root of `dist/` on each build, so `assets/hero.png` is served as
+  `/hero.png`. Read it with `ctx.assets.getAsset("/hero.png")`, an `NfFile` whose `path` is its URL.
+- `dist/` is the build output, emptied on every build. `.nanoforge/` belongs to the NanoForge
+  tools: don't edit it.
+
+## Commands
+
+`nf` comes from the `@nanoforge-dev/cli` dev dependency: run it as `<%= nf %> <command>`.
+
+- `nf install`: without names, downloads into `nf_modules/` what the lock lists. Run it once
+  after creating or cloning the project, or the build can't find `@nanoforge/*`. With names
+  (`nf install @nanoforge/scenes-2d`), adds a registry package.
+- `nf dev`: runs `nf build --watch` and `nf start --watch` together. The game is on
+  http://localhost:3000 (`port` in the config).
+<% if (ts) { %>- `nf build`: bundles `src/main.ts` with Bun into `dist/`. It does not type-check.<% } else { %>- `nf build`: bundles `src/main.js` with Bun into `dist/`. It does not check the JSDoc types.<% } %>
+- `nf start`: serves the last build.
+
+Add an npm library with `<%= add %> <package>` in this folder, and a NanoForge registry package
+with `nf install @nanoforge/<package>`.
+
+The `@nanoforge-dev/*` packages are on `^3.0.0`, the `@nanoforge/*` registry packages on `^2.1.0`. The online docs follow the engine's development
+branch and can describe APIs that the installed release lacks: the installed types
+(`@nanoforge-dev/<package>/dist` in `node_modules`) are the reference.
+
+## Game code
+
+- `main` creates the app with `NanoforgeFactory.createClient`, registers each library with
+  `app.use(...)`, then calls `await app.init(options)`. `app.use` throws after `init`, and
+  `ecs.registry` throws before it. `await app.run()` starts the tick loop and returns.
+- Components are plain classes. The registry keys them by their `name` field: give each class a
+  `name` equal to its class name (the packages' write it out: `name = "Position2D"`), and never store
+  game data in `name`. Names must be unique in the app, and `entity` and `id` are reserved. An
+  entity has one component per class: adding a second one replaces the first.
+- Systems are `(registry, ctx) => void` functions. They run once per tick, in the order of the
+  `registry.addSystem` calls. Their result is ignored, so an async system is not awaited.
+- `registry.getZipper([A, B])` returns one object per entity that has both, keyed by component
+  name: `({ A, B }) => …`. The values are the live components: change them in place.
+  `getIndexedZipper` adds the entity `id`, and `registry.entityFromIndex(id)` turns it back into an
+  entity for `killEntity` or `removeComponent`.
+- `ctx.app.delta` is the time since the last tick, in milliseconds. `tickRate` in `main` is the
+  number of ticks per second. `ctx.app.requestStop()` stops the game.
+- Graphics use Konva: `@nanoforge-dev/graphics-2d` re-exports its shapes (`Circle`, `Rect`,
+  `Layer`…), and `ctx.graphics.baseLayer` is a layer already on the stage. Coordinates are in a
+  1920×1080 design space scaled to the window (the `viewport` option of `createClient`).
+- Keys: `ctx.input.isKeyPressed(InputEnum.KeyW)`, with `InputEnum` from `@nanoforge-dev/input`. Its
+  values are `KeyboardEvent.code` names.
+
+## Systems
+
+`main` adds them in this order, the one of the packages (`@nanoforge/controls-2d` and the other
+READMEs): `readKeyboard2D` (the arrows fill the player's `WalkAndJump2D`), `walkAndJump2D` (sets
+its `Velocity2D`), `move2D`, `keepInBounds2D` (its `Bounds2D`: the 1920×1080 screen),
+`detectCollisions2D`, `blockOnStaticBodies2D` (the walls stop it), `draw2D`. A system of yours
+that moves entities goes before `move2D`; one that changes how they look, before `draw2D`.
+
+- The player has no `RigidBody2D`, so it walks in four directions with no gravity, and Space (the
+  jump key) does nothing.
+- `KeyboardControls2D` holds one key per direction, and an entity has one component per class.
+  For WASD instead of the arrows: `new KeyboardControls2D(InputEnum.KeyA, InputEnum.KeyD,
+  InputEnum.KeyW, InputEnum.KeyS)`.
+- A wall is a `Position2D`, a `DrawableRect2D`, a `HitboxRect2D` of the same size and a
+  `StaticBody2D`.
+
+## Example
+
+A component of your own and its system, as the rules above want them. It turns a
+`DrawableRect2D` of the packages:
+
+<% if (ts) { %>```ts
+// src/components/spin-2d.component.ts
+/** Turns the entity's `DrawableRect2D`, in degrees per second. */
+export class Spin2D {
+  name = "Spin2D";
+
+  constructor(public speed = 90) {}
+}
+
+// src/systems/spin-2d.system.ts
+import { type Context } from "@nanoforge-dev/common";
+import { type Registry } from "@nanoforge-dev/ecs";
+import { DrawableRect2D } from "@nanoforge/graphics-2d/components/drawable-rect-2d";
+
+import { Spin2D } from "../components/spin-2d.component";
+
+/** Turns every rectangle that has a `Spin2D`. */
+export const spin2D = (registry: Registry, ctx: Context): void => {<% } else { %>```js
+// src/components/spin-2d.component.js
+/** Turns the entity's `DrawableRect2D`, in degrees per second. */
+export class Spin2D {
+  name = "Spin2D";
+
+  /** @param {number} [speed] */
+  constructor(speed = 90) {
+    this.speed = speed;
+  }
+}
+
+// src/systems/spin-2d.system.js
+import { DrawableRect2D } from "@nanoforge/graphics-2d/components/drawable-rect-2d";
+
+import { Spin2D } from "../components/spin-2d.component";
+
+/**
+ * @typedef {import("@nanoforge-dev/common").Context} Context
+ * @typedef {import("@nanoforge-dev/ecs").Registry} Registry
+ */
+
+/**
+ * Turns every rectangle that has a `Spin2D`.
+ * @param {Registry} registry
+ * @param {Context} ctx
+ */
+export const spin2D = (registry, ctx) => {<% } %>
+  const seconds = ctx.app.delta / 1000;
+
+  registry.getZipper([Spin2D, DrawableRect2D]).forEach(({ Spin2D, DrawableRect2D }) => {
+    DrawableRect2D.rotation += Spin2D.speed * seconds;
+  });
+};
+```
+
+Register it in `main` with `registry.addSystem(spin2D)`, before `draw2D`, and give an entity
+`new Spin2D(90)`.
+
+## Docs
+
+- `nf` commands: https://docs.nanoforge.eu/docs/cli/commands/overview
+- Everything else: https://docs.nanoforge.eu

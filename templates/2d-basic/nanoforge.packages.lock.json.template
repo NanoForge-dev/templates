@@ -1,0 +1,43 @@
+{
+  "lockVersion": 1,
+  "packages": {
+    "@nanoforge/basics-2d": {
+      "version": "2.1.0",
+      "sha256": "04cf3b6bc133ed3bda4d7f30cf9f4b040f554e7826acefb32b0d6c9abfb23dca",
+      "dependencies": {}
+    },
+    "@nanoforge/combat-2d": {
+      "version": "2.1.0",
+      "sha256": "ff236dd13c6bde9544215a5460204a131c63bec2f5cfde64e54098ba49906a10",
+      "dependencies": {
+        "@nanoforge/basics-2d": "^2.0.0",
+        "@nanoforge/physics-2d": "^2.0.0",
+        "@nanoforge/graphics-2d": "^2.0.0"
+      }
+    },
+    "@nanoforge/controls-2d": {
+      "version": "2.1.0",
+      "sha256": "cbca52a4153d6416b3d9f05d0bb1c01b30ae1fcdb13e9eb36590180b3a7fa251",
+      "dependencies": {
+        "@nanoforge/basics-2d": "^2.0.0",
+        "@nanoforge/combat-2d": "^2.0.0",
+        "@nanoforge/physics-2d": "^2.0.0",
+        "@nanoforge/graphics-2d": "^2.0.0"
+      }
+    },
+    "@nanoforge/graphics-2d": {
+      "version": "2.1.0",
+      "sha256": "5df75dc70450620eadb9338bfd7c6d5f2ca2c15c090e401f82800e2b802e4ec0",
+      "dependencies": {
+        "@nanoforge/basics-2d": "^2.0.0"
+      }
+    },
+    "@nanoforge/physics-2d": {
+      "version": "2.1.0",
+      "sha256": "9d8c95cd73981ef2699a0dc690594247472bc3a1070090ee632d9d6ab9a27177",
+      "dependencies": {
+        "@nanoforge/basics-2d": "^2.0.0"
+      }
+    }
+  }
+}

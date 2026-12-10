@@ -1,0 +1,85 @@
+<% if (language === "ts") { %>import { type ClientRunOptions } from "@nanoforge-dev/common";
+<% } %>import { NanoforgeFactory } from "@nanoforge-dev/core";
+import { EcsLibrary } from "@nanoforge-dev/ecs/client";
+import { Graphics2DLibrary } from "@nanoforge-dev/graphics-2d";
+import { InputLibrary } from "@nanoforge-dev/input";
+import { Position2D } from "@nanoforge/basics-2d/components/position-2d";
+import { Velocity2D } from "@nanoforge/basics-2d/components/velocity-2d";
+import { move2D } from "@nanoforge/basics-2d/systems/move-2d";
+import { KeyboardControls2D } from "@nanoforge/controls-2d/components/keyboard-controls-2d";
+import { readKeyboard2D } from "@nanoforge/controls-2d/systems/read-keyboard-2d";
+import { DrawableRect2D } from "@nanoforge/graphics-2d/components/drawable-rect-2d";
+import { DrawableText2D } from "@nanoforge/graphics-2d/components/drawable-text-2d";
+import { draw2D } from "@nanoforge/graphics-2d/systems/draw-2d";
+import { Bounds2D } from "@nanoforge/physics-2d/components/bounds-2d";
+import { HitboxRect2D } from "@nanoforge/physics-2d/components/hitbox-rect-2d";
+import { StaticBody2D } from "@nanoforge/physics-2d/components/static-body-2d";
+import { WalkAndJump2D } from "@nanoforge/physics-2d/components/walk-and-jump-2d";
+import { blockOnStaticBodies2D } from "@nanoforge/physics-2d/systems/block-on-static-bodies-2d";
+import { detectCollisions2D } from "@nanoforge/physics-2d/systems/detect-collisions-2d";
+import { keepInBounds2D } from "@nanoforge/physics-2d/systems/keep-in-bounds-2d";
+import { walkAndJump2D } from "@nanoforge/physics-2d/systems/walk-and-jump-2d";
+
+<% if (language === "ts") { %>export const main = async (options: ClientRunOptions): Promise<void> => {<% } else { %>/**
+ * @param {import("@nanoforge-dev/common").ClientRunOptions} options
+ * @returns {Promise<void>}
+ */
+export const main = async (options) => {<% } %>
+  const app = NanoforgeFactory.createClient({ tickRate: 60 });
+
+  const ecs = new EcsLibrary();
+  app.use(ecs);
+  app.use(new Graphics2DLibrary());
+  app.use(new InputLibrary());
+
+  await app.init(options);
+
+  const registry = ecs.registry;
+
+  const title = registry.spawnEntity();
+  registry.addComponent(title, new Position2D(60, 40));
+  registry.addComponent(title, new DrawableText2D("Move with the arrow keys", 48, "#ffffff"));
+
+  const player = registry.spawnEntity();
+  registry.addComponent(player, new Position2D(200, 500));
+  registry.addComponent(player, new Velocity2D(0, 0));
+  registry.addComponent(player, new DrawableRect2D(64, 64, "#4aa3ff"));
+  registry.addComponent(player, new HitboxRect2D(64, 64));
+  registry.addComponent(player, new WalkAndJump2D(400, "both"));
+  registry.addComponent(player, new KeyboardControls2D());
+  registry.addComponent(player, new Bounds2D(0, 0, 1920, 1080, "clamp"));
+
+  const topWall = registry.spawnEntity();
+  registry.addComponent(topWall, new Position2D(560, 240));
+  registry.addComponent(topWall, new DrawableRect2D(800, 40, "#8a8f98"));
+  registry.addComponent(topWall, new HitboxRect2D(800, 40));
+  registry.addComponent(topWall, new StaticBody2D());
+
+  const bottomWall = registry.spawnEntity();
+  registry.addComponent(bottomWall, new Position2D(560, 800));
+  registry.addComponent(bottomWall, new DrawableRect2D(800, 40, "#8a8f98"));
+  registry.addComponent(bottomWall, new HitboxRect2D(800, 40));
+  registry.addComponent(bottomWall, new StaticBody2D());
+
+  const leftWall = registry.spawnEntity();
+  registry.addComponent(leftWall, new Position2D(560, 400));
+  registry.addComponent(leftWall, new DrawableRect2D(40, 280, "#8a8f98"));
+  registry.addComponent(leftWall, new HitboxRect2D(40, 280));
+  registry.addComponent(leftWall, new StaticBody2D());
+
+  const rightWall = registry.spawnEntity();
+  registry.addComponent(rightWall, new Position2D(1320, 400));
+  registry.addComponent(rightWall, new DrawableRect2D(40, 280, "#8a8f98"));
+  registry.addComponent(rightWall, new HitboxRect2D(40, 280));
+  registry.addComponent(rightWall, new StaticBody2D());
+
+  registry.addSystem(readKeyboard2D);
+  registry.addSystem(walkAndJump2D);
+  registry.addSystem(move2D);
+  registry.addSystem(keepInBounds2D);
+  registry.addSystem(detectCollisions2D);
+  registry.addSystem(blockOnStaticBodies2D);
+  registry.addSystem(draw2D);
+
+  await app.run();
+};
