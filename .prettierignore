@@ -1,0 +1,13 @@
+# Ignore files for PNPM, NPM and YARN
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+bun.lock
+
+pnpm-workspace.yaml
+
+node_modules/
+coverage/
+
+# Template files are data: rewriting them changes what users receive.
+templates/

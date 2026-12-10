@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@nanoforge-dev/templates",
+  "version": "0.0.0",
+  "description": "NanoForge project templates for nf new --template and the editor",
+  "keywords": [
+    "nanoforge",
+    "game",
+    "template"
+  ],
+  "homepage": "https://github.com/NanoForge-dev/templates#readme",
+  "bugs": "https://github.com/NanoForge-dev/templates/issues",
+  "license": "MIT",
+  "contributors": [
+    "Exelo <contact@exelo.dev>",
+    "Fexkoser <martin.fillon@epitech.eu>",
+    "Harper <timothe.jacquot@epitech.eu>",
+    "Josephine <josephine.chicouras@epitech.eu>",
+    "Leo <leo.outmizguine@epitech.eu>"
+  ],
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NanoForge-dev/templates.git"
+  },
+  "funding": "https://github.com/NanoForge-dev/templates?sponsor",
+  "scripts": {
+    "check": "node scripts/check.ts",
+    "lint": "prettier --check . && eslint --format=pretty scripts && tsc && pnpm run check",
+    "format": "prettier --write . && eslint --fix --format=pretty scripts",
+    "test:unit": "node --test scripts/check.test.ts",
+    "test": "pnpm run test:unit",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "catalog:ci",
+    "@commitlint/config-conventional": "catalog:ci",
+    "@nanoforge-dev/utils-eslint-config": "catalog:lint",
+    "@nanoforge-dev/utils-prettier-config": "catalog:lint",
+    "@trivago/prettier-plugin-sort-imports": "catalog:lint",
+    "@types/node": "catalog:core",
+    "eslint": "catalog:lint",
+    "husky": "catalog:ci",
+    "lint-staged": "catalog:ci",
+    "prettier": "catalog:lint",
+    "typescript": "catalog:core"
+  },
+  "packageManager": "pnpm@12.0.0",
+  "engines": {
+    "node": "26"
+  },
+  "private": true,
+  "lint-staged": {
+    "!(templates)/**": [
+      "prettier --ignore-unknown --write"
+    ],
+    "scripts/**/*.ts": [
+      "eslint --fix"
+    ]
+  }
+}

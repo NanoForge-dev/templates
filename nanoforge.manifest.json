@@ -1,0 +1,5 @@
+{
+  "$schema": "https://raw.githubusercontent.com/NanoForge-dev/CLI/main/docs/manifest.schema.json",
+  "type": "template",
+  "templates": [{ "name": "default", "path": "templates/default" }]
+}

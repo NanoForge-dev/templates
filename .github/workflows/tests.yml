@@ -1,0 +1,25 @@
+name: Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  # Pushes to main fill the caches that pull requests restore.
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    uses: nanoforge-dev/actions/.github/workflows/tests.yml@v3
+    with:
+      style-scripts: '["lint"]'
+      unit-script: test:unit
+      coverage-files: "" # node --test writes no lcov report
+      # No render job yet: no released CLI has nf new --template (cli 3.0.4 doesn't).
+      e2e-script: ""
