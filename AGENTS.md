@@ -84,6 +84,26 @@ what `npm view @nanoforge-dev/<package> version` gives, then re-run the parity d
 against `nf new -t` with the same options and `diff -r` (see below). Only the empty
 `pnpm-workspace.yaml` and `--no-agents` may differ.
 
+## The 2d-basic template
+
+A top-down game made of registry packages (`@nanoforge/basics-2d`, `graphics-2d`, `physics-2d`,
+`controls-2d`) instead of local components. Its other files are copies of the default's: keep
+them in step.
+
+- `nanoforge.packages.json.template` and `nanoforge.packages.lock.json.template` are the files a
+  real `nf install @nanoforge/basics-2d @nanoforge/graphics-2d @nanoforge/physics-2d @nanoforge/controls-2d`
+  wrote, copied byte for byte: never write a sha256 by hand. To move to newer packages, run that
+  install in a scratch project and copy the two files again (`.json.template`, since
+  `pnpm check` refuses a plain `.json`; they hold no `<% %>`).
+- The project needs `nf install` (no names) before `nf build`: `nf new -t` doesn't restore the
+  packages yet. To render it, add `npm install && npx nf install` before `nf build`; that
+  `nf install` reads the real registry.
+- `src/main` imports `@nanoforge/<package>/components/<file>` and `systems/<file>`, resolved by
+  the `tsconfig.json` paths that `nf install` writes, in a JavaScript project too. It spawns each
+  entity with one `addComponent` per component, with literal arguments and no loop, as the editor
+  writes them, and adds the systems in the order of components-systems'
+  `docs/default-packages.md`.
+
 ## Rendering a template locally
 
 No released CLI has `-t` yet (3.0.4 doesn't), so CI only checks the files. Before a pull request,

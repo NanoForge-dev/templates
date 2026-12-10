@@ -17,9 +17,10 @@ This repository holds the official NanoForge project templates. `nf new --templa
 NanoForge Editor create a new game from them. Nothing here is published: both read the `main`
 branch of this repository on GitHub, so **every merge to `main` is live at once**.
 
-| Template  | Folder                                   | What it creates                                                                         |
-| --------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
-| `default` | [`templates/default`](templates/default) | A single-player game: a client app that draws a red circle, in TypeScript or JavaScript |
+| Template   | Folder                                     | What it creates                                                                                                                  |
+| ---------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `default`  | [`templates/default`](templates/default)   | A single-player game: a client app that draws a red circle, in TypeScript or JavaScript                                          |
+| `2d-basic` | [`templates/2d-basic`](templates/2d-basic) | A single-player top-down 2D game built from the `@nanoforge/*` registry packages: a player walks among walls with the arrow keys |
 
 ## Using a template
 
@@ -62,6 +63,36 @@ without server): `package.json`, `tsconfig.json` or `jsconfig.json`, `nanoforge.
   files. A multiplayer template can come later.
 - A template can't skip a file: `pnpm-workspace.yaml` is empty unless the package manager is pnpm,
   and `AGENTS.md` and `CLAUDE.md` are written even with `--no-agents`.
+
+### The `2d-basic` template
+
+A top-down game made of NanoForge registry packages instead of local components: a title, a blue
+square that walks in four directions with the arrow keys (no gravity) and stays on the 1920×1080
+screen, and four grey walls it can't cross.
+
+```sh
+nf new -t NanoForge-dev/templates/2d-basic
+```
+
+- It ships `nanoforge.packages.json` and `nanoforge.packages.lock.json` for `@nanoforge/basics-2d`,
+  `graphics-2d`, `physics-2d` and `controls-2d` 2.1.0 (plus `combat-2d`, which `controls-2d`
+  needs), with their sha256. `nf new -t` doesn't download them yet: run `nf install` (no names)
+  once in the new project, or File > Packages > Restore in the editor. `nf install` writes the
+  packages to `nf_modules/` and their import paths (`@nanoforge/<package>/*`) to `tsconfig.json`.
+- `src/main` spawns each entity with `registry.spawnEntity()` and one `addComponent` per
+  component, as the editor writes them, and adds the systems in the order of the packages:
+  `readKeyboard2D`, `walkAndJump2D`, `move2D`, `keepInBounds2D`, `detectCollisions2D`,
+  `blockOnStaticBodies2D`, `draw2D`.
+- `--language ts|js` works as in `default`: the packages are TypeScript sources, which `nf build`
+  (Bun) bundles in both. In a JavaScript project, `nf install` writes a `tsconfig.json` holding
+  only the paths, next to `jsconfig.json`: Bun reads the paths from it.
+- Its other files, the `@nanoforge-dev/*` ranges, and the variables it ignores are those of
+  `default`. `KeyboardControls2D` holds one key per direction, so the player walks with the arrows
+  only; its README shows the WASD line.
+- To move to newer packages, run `nf install <the four names>` in a scratch project with the CLI
+  and copy its two files over `nanoforge.packages.json.template` and
+  `nanoforge.packages.lock.json.template` (`.template`, because `pnpm check` refuses a plain
+  `.json` in a template folder; they hold no `<% %>`).
 
 ## Adding a template
 
