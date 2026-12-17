@@ -7,7 +7,7 @@ catalogs:
     husky: ^9.1.7
     lint-staged: ^17.6.0
   core:
-    '@types/node': ^26.6.6
+    '@types/node': ^26.6.12
     typescript: ^6.0.3
   lint:
     '@nanoforge-dev/utils-eslint-config': ^1.0.2
